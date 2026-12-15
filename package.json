@@ -5,9 +5,14 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node --test \"tests/unit/*.test.js\""
+    "test": "npm run test:unit && npm run test:features",
+    "test:unit": "node --test \"tests/unit/*.test.js\"",
+    "test:features": "cucumber-js"
+  },
+  "devDependencies": {
+    "@cucumber/cucumber": "^13.3.0"
   },
   "engines": {
-    "node": ">=20"
+    "node": ">=22"
   }
 }
