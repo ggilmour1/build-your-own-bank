@@ -1,0 +1,13 @@
+{
+  "name": "build-your-own-bank",
+  "version": "0.1.0",
+  "description": "A 1-4 player browser game that teaches S1-S3 pupils how a bank works.",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test \"tests/unit/*.test.js\""
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
