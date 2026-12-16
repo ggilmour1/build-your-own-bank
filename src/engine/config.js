@@ -23,6 +23,10 @@ export const CONFIG = deepFreeze({
     newSavingsPool: 20,        // £m of new savings looking for a home
     loanDemandPool: 25,        // £m of loan demand at the average rate
     loanDemandAverageRate: 0.06,
+    rateResponse: 0.5,           // pull of each 1 percentage point of rate gap (× bank type's rateSensitivity)
+    loanDemandElasticity: 0.1,   // loan demand shrinks ~10% for each 1 point the average loan rate is above 6%
+    marketingBonusPerMillion: 1, // £0.5m of marketing = +50% attractiveness (× bank type's marketingMultiplier)
+    fullExtraWithdrawalGap: 0.01, // savings rate this far below average triggers the full extra withdrawals
   },
   loanRepaymentRate: 0.05,     // share of each loan book repaid per quarter
 
