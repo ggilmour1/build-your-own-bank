@@ -68,6 +68,7 @@ export function createGame({ players, seed = 'build-your-own-bank' } = {}) {
     bankRate: CONFIG.bankRate,
     bankRateSchedule: [],         // hook for v0.3: Bank Rate changes
     events: [],                   // hook for v0.2+: bad debts, bank runs
+    pendingSavings: 0,            // savers from a failed bank, looking for a new bank next quarter
     phase: 'decide',
     banks,
   };
