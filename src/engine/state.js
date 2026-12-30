@@ -3,6 +3,7 @@
 import { CONFIG } from './config.js';
 import { getBankType, computerRates } from './bankTypes.js';
 import { createRng, seedFromString } from './rng.js';
+import { drawNewsSchedule } from './news.js';
 
 const BALANCE_TOLERANCE = 1e-9;
 
@@ -63,15 +64,17 @@ export function createGame({ players, seed = 'build-your-own-bank' } = {}) {
 
   const numericSeed = typeof seed === 'string' ? seedFromString(seed) : seed >>> 0;
   const rng = createRng(numericSeed);
+  const newsSchedule = drawNewsSchedule(rng, CONFIG.gameLengthQuarters);
 
   return {
-    version: 1,
+    version: 2,                   // 2: market news added
     seed: numericSeed,
     rngState: rng.getState(),
     quarter: 1,
     totalQuarters: CONFIG.gameLengthQuarters,
     bankRate: CONFIG.bankRate,
     bankRateSchedule: [],         // hook for v0.3: Bank Rate changes
+    newsSchedule,                 // one market news id per quarter (news.js)
     events: [],                   // hook for v0.2+: bad debts, bank runs
     pendingSavings: 0,            // savers from a failed bank, looking for a new bank next quarter
     phase: 'decide',
