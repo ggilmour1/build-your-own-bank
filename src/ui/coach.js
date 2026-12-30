@@ -55,8 +55,15 @@ export function adviceFor(game, bank, lastReport = null) {
     const busy = fx.loans > 1 || fx.withdrawals > 1;
     tips.push({ kind: 'idea', text: `Your safety buffer is ${percent}%: only a little above 100%. ${busy ? 'This quarter\'s news means more cash could leave your bank, so be' : 'Be'} careful about cutting your loan rate: lending lots more could push your buffer into amber or red.` });
   }
+  if (bank.bankType === 'traditional' && !bank.lendingBlocked && percent >= BUFFER_LOW
+      && (!averages || bank.rates.loan <= averages.loanRate)) {
+    tips.push({ kind: 'idea', text: `Traditional banks have loyal customers: they don't move for a small difference in rates. You could charge new borrowers a little more than other banks (your loan rate is ${formatRate(bank.rates.loan)}) and still keep most of them.` });
+  }
   if (!bank.lendingBlocked && percent >= BUFFER_HIGH) {
-    tips.push({ kind: 'idea', text: `Your safety buffer is ${percent}%, well above 100%. Cash only earns ${formatRate(game.bankRate)}, but loans earn ${formatRate(bank.rates.loan)}. Lower your loan rate a little to lend more, or put spare cash into bonds at ${formatRate(game.bankRate + CONFIG.giltPremium)}.` });
+    const how = bank.bankType === 'challenger'
+      ? 'Lower your loan rate a little to win more borrowers, or put spare cash into bonds'
+      : 'Try marketing to win more borrowers, or put spare cash into bonds';
+    tips.push({ kind: 'idea', text: `Your safety buffer is ${percent}%, well above 100%. Cash only earns ${formatRate(game.bankRate)}, but new loans earn ${formatRate(bank.rates.loan)}. ${how} at ${formatRate(game.bankRate + CONFIG.giltPremium)}.` });
   }
   if (averages && savers.withdrawals > savers.newSavings + SMALL && bank.rates.savings < averages.savingsRate - NEAR_AVERAGE / 2) {
     tips.push({ kind: 'idea', text: `More savers left than joined last quarter, because your savings rate (${formatRate(bank.rates.savings)}) was below the market average (${formatRate(averages.savingsRate)}).` });
