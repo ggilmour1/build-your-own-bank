@@ -14,12 +14,14 @@
 //   3. repayments   borrowers repay part of their loans (loans -> cash)
 //   4. lending      new loans, only as far as the bank has cash (cash -> loans);
 //                   computer banks also keep their safety buffer above a floor
-//   5. interest     interest earned and paid on the opening balances (cash <-> equity)
+//   5. interest     interest earned and paid on the opening balances (cash <-> equity).
+//                   Loans keep the rate they were made at: a bank's loan rate only applies to NEW loans,
+//                   and its loan book earns the average rate of the loans in it (bank.loanBookRate).
 //   6. costs        running costs and marketing (cash -> equity)
 //   7. emergency    borrow if cash is below zero, repay if there is spare cash
 //   8. regulator    safety buffer checked, any fine paid, emergency settled again
 
-import { CONFIG } from './config.js';
+import { CONFIG, computerLendingFloor } from './config.js';
 import { getBankType } from './bankTypes.js';
 import { resolveMarket, savingsPoolFor, totalReach } from './market.js';
 import { regulatorCheck, liquidAssets, stressOutflow } from './ratios.js';
@@ -102,6 +104,7 @@ export function resolveQuarter(game, decisions = {}) {
       ? { savingsRate: bank.rates.savings, loanRate: bank.rates.loan, giltTrade: 0, marketing: 0 }
       : normaliseDecision(bank, decisions[bank.id]);
 
+    if (!Number.isFinite(bank.loanBookRate)) bank.loanBookRate = bank.rates.loan; // games saved before this rule
     bank.rates = { savings: d.savingsRate, loan: d.loanRate };
     const bs = bank.balanceSheet;
     // Buy only with cash the bank has; sell only gilts it holds.
@@ -151,17 +154,22 @@ export function resolveQuarter(game, decisions = {}) {
     let lendable = Math.max(0, bs.reserves);
     if (bank.isComputer) {
       // Computer banks stop lending before their safety buffer falls below the floor.
-      const spare = liquidAssets(bs) - CONFIG.computerBanks.lendingBufferFloor * stressOutflow(bank);
+      const spare = liquidAssets(bs) - computerLendingFloor(bank.bankType) * stressOutflow(bank);
       lendable = Math.min(lendable, Math.max(0, spare));
     }
     const newLoans = Math.min(demand, lendable);
+    // The loan book earned its old rate this quarter; new loans join it at today's rate from next quarter.
+    const loanBookRate = bank.loanBookRate;
+    if (bs.loans + newLoans > 0) {
+      bank.loanBookRate = (bs.loans * loanBookRate + newLoans * bank.rates.loan) / (bs.loans + newLoans);
+    }
     bs.loans += newLoans;
     bs.reserves -= newLoans;
     record(bank, 'lending', { loanDemand: demand, newLoans, lostDemand: demand - newLoans, blocked: bank.lendingBlocked });
 
     // ---- 5. interest (on the opening balances) ----
     const interestIn =
-      opening.loans * bank.rates.loan * QUARTER +
+      opening.loans * loanBookRate * QUARTER +
       Math.max(0, opening.reserves) * bankRate * QUARTER +
       opening.gilts * (bankRate + CONFIG.giltPremium) * QUARTER;
     const interestOut =
@@ -170,7 +178,7 @@ export function resolveQuarter(game, decisions = {}) {
     const netInterest = interestIn - interestOut;
     bs.reserves += netInterest;
     bs.equity += netInterest;
-    record(bank, 'interest', { interestIn, interestOut, netInterest });
+    record(bank, 'interest', { interestIn, interestOut, netInterest, loanBookRate });
 
     // ---- 6. costs ----
     const runningCosts = type.costs.fixedPerQuarter + opening.loans * type.costs.loanServicingAnnual * QUARTER;
