@@ -36,6 +36,8 @@ export function createBank({ id, name, bankType, isComputer = false }) {
     status: 'active',             // later: 'failed'
     balanceSheet: { ...type.start },
     rates: isComputer ? computerRates(type) : { ...type.defaultRates },
+    // Average rate earned on the loans the bank already holds. Loans keep the rate they were made at.
+    loanBookRate: (isComputer ? computerRates(type) : type.defaultRates).loan,
     startingEquity: type.start.equity,
     greenQuarters: 0,
     amberStreak: 0,
