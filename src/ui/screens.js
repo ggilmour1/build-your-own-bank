@@ -10,6 +10,8 @@ import { currentBank, humanBanks } from './modes/hotseat.js';
 import { h, svg, clear } from './dom.js';
 import { growthSeries, bufferHistory, tipsFor } from './history.js';
 import { describeSave } from './save.js';
+import { adviceFor, newsBriefing, explainQuarter } from './coach.js';
+import { getNews } from '../engine/news.js';
 import {
   formatMoney, formatMoneyExact, formatChange, formatRate, formatPercent, bufferSentence, STATUS_LABEL, GLOSSARY,
 } from './format.js';
@@ -70,6 +72,23 @@ function balanceSheet(bank) {
       row("Savers' money", 'deposits', bs.deposits),
       bs.emergencyBorrowing > 0.05 ? row('Emergency borrowing', 'emergency', bs.emergencyBorrowing) : null,
       row('Own money', 'equity', bs.equity)));
+}
+
+// This quarter's market news, shown before players decide.
+function newsCard(game, { withHint = true } = {}) {
+  const news = newsBriefing(game);
+  return h('section', { class: 'news', 'aria-label': 'Market news' },
+    h('p', { class: 'news-label' }, `Market news · quarter ${game.quarter}`),
+    h('h2', {}, news.headline),
+    h('p', {}, news.detail),
+    withHint ? h('p', { class: 'small' }, news.hint) : null);
+}
+
+function adviserCard(game, bank, lastReport) {
+  const tips = adviceFor(game, bank, lastReport);
+  return h('section', { class: 'adviser', 'aria-label': 'Adviser' },
+    h('h2', {}, 'Your adviser says'),
+    h('ul', {}, tips.map((t) => h('li', { class: t.kind }, t.text))));
 }
 
 function menuButton(onMenu) {
@@ -158,6 +177,7 @@ export function renderPass(root, session, { onReady, onMenu }) {
     h('p', { class: 'small' }, `Quarter ${session.game.quarter} of ${session.game.totalQuarters}`),
     h('h1', {}, `Pass to ${bank.name}`),
     h('p', {}, 'Everyone else, look away while they choose.'),
+    newsCard(session.game, { withHint: false }),
     h('button', { type: 'button', class: 'primary', onclick: onReady }, `I'm ${bank.name}: show my bank`),
     menuButton(onMenu)));
 }
@@ -218,6 +238,8 @@ export function renderDecide(root, session, { onSubmit, onMenu }) {
     h('header', { class: 'bank-head' },
       h('p', { class: 'small' }, `Quarter ${session.game.quarter} of ${session.game.totalQuarters}`),
       h('h1', {}, bank.name), typeBadge(bank.bankType)),
+    newsCard(session.game),
+    adviserCard(session.game, bank, session.lastReport),
     bufferGauge(bank),
     balanceSheet(bank),
     h('section', { class: 'controls' },
@@ -227,7 +249,7 @@ export function renderDecide(root, session, { onSubmit, onMenu }) {
       h('div', { class: 'control' },
         h('div', { class: 'control-head' }, gilts.label, giltValue), gilts.text,
         h('div', { class: 'steps' }, sellButton, buyButton),
-        h('p', { class: 'small' }, 'Moving money between cash and bonds does not change your safety buffer, but bonds earn a little less and cannot be lent out.')),
+        h('p', { class: 'small' }, 'Moving money between cash and bonds does not change your safety buffer. Bonds earn a little more than cash, but cannot be lent out until you sell them.')),
       h('div', { class: 'control' },
         h('div', { class: 'control-head' }, marketing.label), marketing.text,
         h('div', { class: 'options' }, marketingButtons))),
@@ -285,12 +307,13 @@ export function renderReport(root, session, { onContinue, onMenu }) {
 
   root.append(h('main', { class: 'screen report' },
     h('h1', {}, `Quarter ${report.quarter} results`),
+    h('p', { class: 'news-line' }, h('strong', {}, 'This quarter\'s news: '), getNews(report.news).headline, '. ', getNews(report.news).detail),
     h('p', { class: 'small' },
       `Average savings rate ${formatRate(report.market.averages.savingsRate)} · average loan rate ${formatRate(report.market.averages.loanRate)} · `,
       `${formatMoney(report.market.savingsPool)} of new savings · ${formatMoney(report.market.loanDemand)} of loan demand`),
     h('div', { class: 'table-wrap' },
       h('table', {},
-        h('thead', {}, h('tr', {}, ['Bank', 'Savings / loan rate', 'Profit', 'Own money', 'Safety buffer', 'News'].map((c) => h('th', { scope: 'col' }, c)))),
+        h('thead', {}, h('tr', {}, ['Bank', 'Savings / loan rate', 'Profit', 'Own money', 'Safety buffer', 'Regulator'].map((c) => h('th', { scope: 'col' }, c)))),
         h('tbody', {}, rows.map(({ bank, r }) => h('tr', { class: r.failed ? 'failed' : '' },
           h('th', { scope: 'row' }, bank.name, bank.isComputer ? h('span', { class: 'small' }, ' (computer)') : null),
           h('td', {}, `${formatRate(bank.rates.savings)} / ${formatRate(bank.rates.loan)}`),
@@ -299,7 +322,13 @@ export function renderReport(root, session, { onContinue, onMenu }) {
           h('td', {}, statusPill(r.status, r.lcrPercent)),
           h('td', {}, newsFor(r))))))),
     rows.filter(({ bank }) => !bank.isComputer).map(({ bank, r }) =>
-      h('details', { class: 'detail' }, h('summary', {}, `What happened at ${bank.name}`), whatHappened(r))),
+      h('section', { class: 'why' },
+        h('h2', {}, `Why it happened at ${bank.name}`),
+        h('ul', {}, explainQuarter(report, game, bank.id).map((line) => {
+          const [topic, ...rest] = line.split(': ');
+          return h('li', {}, h('strong', {}, `${topic}: `), rest.join(': '));
+        })),
+        h('details', { class: 'detail' }, h('summary', {}, 'Every cash movement'), whatHappened(r)))),
     h('button', { type: 'button', class: 'primary', onclick: onContinue }, finished ? 'See final results' : 'Next quarter'),
     menuButton(onMenu)));
 }
