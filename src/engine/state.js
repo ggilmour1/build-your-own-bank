@@ -6,6 +6,12 @@ import { createRng, seedFromString } from './rng.js';
 
 const BALANCE_TOLERANCE = 1e-9;
 
+// The two computer banks that join a solo game, one of each type.
+export const COMPUTER_BANKS = Object.freeze([
+  Object.freeze({ id: 'cpu1', name: 'High Street Bank', bankType: 'traditional' }),
+  Object.freeze({ id: 'cpu2', name: 'Zoom Bank', bankType: 'challenger' }),
+]);
+
 export function totalAssets(bs) {
   return bs.reserves + bs.gilts + bs.loans;
 }
@@ -52,8 +58,7 @@ export function createGame({ players, seed = 'build-your-own-bank' } = {}) {
 
   // Solo play: two computer banks join, one of each type, so there is a market average to beat.
   if (players.length === 1) {
-    banks.push(createBank({ id: 'cpu1', name: 'High Street Bank', bankType: 'traditional', isComputer: true }));
-    banks.push(createBank({ id: 'cpu2', name: 'Zoom Bank', bankType: 'challenger', isComputer: true }));
+    for (const cpu of COMPUTER_BANKS) banks.push(createBank({ ...cpu, isComputer: true }));
   }
 
   const numericSeed = typeof seed === 'string' ? seedFromString(seed) : seed >>> 0;
