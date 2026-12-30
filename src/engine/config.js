@@ -20,8 +20,10 @@ export const CONFIG = deepFreeze({
 
   // Market (shared by all banks each quarter)
   market: {
-    newSavingsPool: 20,        // £m of new savings looking for a home
-    loanDemandPool: 25,        // £m of loan demand at the average rate
+    // Pools grow with the banks in the game (by their reach: traditional 1, challenger 0.5),
+    // so a bank faces a similar market whether 1, 2, 3 or 4 banks are playing.
+    newSavingsPerReach: 8,     // £m of new savings looking for a home, per unit of reach
+    loanDemandPerReach: 9,     // £m of loan demand at the normal 6% rate, per unit of reach
     loanDemandAverageRate: 0.06,
     rateResponse: 0.5,           // pull of each 1 percentage point of rate gap (× bank type's rateSensitivity)
     loanDemandElasticity: 0.1,   // loan demand shrinks ~10% for each 1 point the average loan rate is above 6%
@@ -29,6 +31,9 @@ export const CONFIG = deepFreeze({
     fullExtraWithdrawalGap: 0.01, // savings rate this far below average triggers the full extra withdrawals
   },
   loanRepaymentRate: 0.05,     // share of each loan book repaid per quarter
+
+  // Computer banks (solo play) keep fixed rates but stop lending before their safety buffer gets low.
+  computerBanks: { lendingBufferFloor: 1.15 }, // lend only while the buffer stays at 115% or more
 
   // Safety buffer (game LCR) bands, as fractions: 1.0 = 100%
   lcrBands: { green: 1.0, amber: 0.75 },
