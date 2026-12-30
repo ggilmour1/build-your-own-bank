@@ -136,11 +136,21 @@ describe('the adviser', () => {
     assert.match(first.text, /raise your loan rate/);
   });
 
-  test('a big safety buffer gets an idea to lend more or buy bonds', () => {
-    const game = createGame({ players: [{ bankType: 'traditional' }], seed: 'high' });
-    const bank = game.banks[0]; // starts at 167%
+  test('a challenger with a big safety buffer gets an idea to lend more or buy bonds', () => {
+    const game = createGame({ players: [{ bankType: 'challenger' }], seed: 'high' });
+    const bank = game.banks[0];
+    bank.balanceSheet.loans -= 5;
+    bank.balanceSheet.reserves += 5;
+    assert.ok(lcrPercent(bank) >= 140);
     const tips = adviceFor(game, bank, null);
     assert.ok(tips.some((t) => t.kind === 'idea' && /Lower your loan rate/.test(t.text)));
+  });
+
+  test('a traditional bank is told its loyal customers mean it can charge a little more', () => {
+    const game = createGame({ players: [{ bankType: 'traditional' }], seed: 'loyal' });
+    const tips = adviceFor(game, game.banks[0], null);
+    assert.ok(tips.some((t) => /loyal customers/.test(t.text)));
+    assert.ok(!tips.some((t) => /Lower your loan rate/.test(t.text)));
   });
 
   test('a bank blocked by the regulator is told it cannot lend', () => {
