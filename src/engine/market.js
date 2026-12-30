@@ -29,9 +29,10 @@ function marketingBoost(participant, type) {
 // How strongly a bank pulls customers. rateGap is in rate units (0.01 = 1 point),
 // positive when the offer is better for the customer than the market average.
 // Challengers' customers react more to the same gap (higher rateSensitivity).
+// A bigger bank (more reach) has more customers to start with.
 export function attractiveness(type, rateGap, boost, { useTrust }) {
   const pull = Math.exp(CONFIG.market.rateResponse * type.rateSensitivity * (rateGap / PERCENT_POINT));
-  return (useTrust ? type.trust : 1) * pull * boost;
+  return type.reach * (useTrust ? type.trust : 1) * pull * boost;
 }
 
 // Split an amount in proportion to weights. The parts always add up to the amount.
@@ -41,11 +42,21 @@ export function shareOut(amount, weights) {
   return weights.map((w) => (amount * w) / total);
 }
 
-// Loan demand falls as the average loan rate rises above the normal 6%.
-export function loanDemand(averageLoanRate) {
-  const { loanDemandPool, loanDemandAverageRate, loanDemandElasticity } = CONFIG.market;
+// Total reach of the banks in a market: traditional banks count 1, challengers 0.5.
+export function totalReach(participants) {
+  return participants.reduce((sum, p) => sum + getBankType(p.bankType).reach, 0);
+}
+
+// The pool of new savings for a market with this much reach.
+export function savingsPoolFor(reach) {
+  return CONFIG.market.newSavingsPerReach * reach;
+}
+
+// Loan demand grows with the market's reach, and falls as the average loan rate rises above the normal 6%.
+export function loanDemand(averageLoanRate, reach = 1) {
+  const { loanDemandPerReach, loanDemandAverageRate, loanDemandElasticity } = CONFIG.market;
   const pointsAbove = (averageLoanRate - loanDemandAverageRate) / PERCENT_POINT;
-  return loanDemandPool * Math.exp(-loanDemandElasticity * pointsAbove);
+  return loanDemandPerReach * reach * Math.exp(-loanDemandElasticity * pointsAbove);
 }
 
 // Share of a bank's existing savings that leave this quarter.
@@ -59,7 +70,7 @@ export function withdrawalRate(bankType, savingsRate, averageSavingsRate) {
 
 // Resolve the whole market for one quarter.
 // Returns the £m of new savings and loan demand each bank wins, keyed by bank id.
-export function resolveMarket(participants, { savingsPool = CONFIG.market.newSavingsPool } = {}) {
+export function resolveMarket(participants, { savingsPool = savingsPoolFor(totalReach(participants)) } = {}) {
   const averages = marketAverages(participants);
   const types = participants.map((p) => getBankType(p.bankType));
 
@@ -75,7 +86,7 @@ export function resolveMarket(participants, { savingsPool = CONFIG.market.newSav
       : attractiveness(types[i], averages.loanRate - p.loanRate, marketingBoost(p, types[i]), { useTrust: false }),
   );
 
-  const totalLoanDemand = loanDemand(averages.loanRate);
+  const totalLoanDemand = loanDemand(averages.loanRate, totalReach(participants));
   const anyoneCanLend = loanWeights.some((w) => w > 0);
 
   const newSavings = shareOut(savingsPool, savingsWeights);
