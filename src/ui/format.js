@@ -41,7 +41,7 @@ export const GLOSSARY = {
   emergency: 'If your cash runs out, your bank has to borrow from the central bank at a penalty rate. It counts against your safety buffer.',
   buffer: 'Your cash and bonds, compared with the money savers might take out in a bad month. The real name is the Liquidity Coverage Ratio (LCR). Keep it at 100% or more.',
   savingsRate: 'What you pay savers each year. A higher rate wins more savers, but costs you more.',
-  loanRate: 'What you charge borrowers each year. A lower rate wins more borrowers, but earns you less.',
+  loanRate: 'What you charge new borrowers each year. A lower rate wins more borrowers, but earns you less. Loans you have already made keep the rate they were made at.',
   marketing: 'Adverts to win more customers this quarter. Challenger banks get more from marketing.',
   profit: 'Interest earned, minus interest paid to savers, running costs, marketing and any fines.',
 };
