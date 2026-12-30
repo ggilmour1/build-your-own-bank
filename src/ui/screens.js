@@ -109,7 +109,7 @@ export function renderSetup(root, { onStart, saved = null, onResume }) {
   const soloNote = h('p', { class: 'small' });
   function drawSoloNote() {
     soloNote.textContent = count === 1
-      ? `Playing alone, you take on two computer banks: ${COMPUTER_BANKS.map((c) => `${c.name} (${getBankType(c.bankType).name.toLowerCase()})`).join(' and ')}. They keep the same rates all game and stop lending before their safety buffer drops below ${Math.round(CONFIG.computerBanks.lendingBufferFloor * 100)}%. Can you grow faster than both?`
+      ? `Playing alone, you take on two computer banks: ${COMPUTER_BANKS.map((c) => `${c.name} (${getBankType(c.bankType).name.toLowerCase()})`).join(' and ')}. They keep the same rates all game and stop lending before their safety buffer gets low. Your goal: grow your own money faster than the computer bank of your own type, with no red quarters.`
       : 'Playing alone? Two computer banks join you, one of each type.';
   }
 
@@ -203,7 +203,10 @@ export function renderDecide(root, session, { onSubmit, onMenu }) {
     const avgKey = field === 'savingsRate' ? 'savingsRate' : 'loanRate';
     return h('div', { class: 'control' },
       h('div', { class: 'control-head' }, label, value), text, input,
-      averages ? h('p', { class: 'small' }, `Market average last quarter: ${formatRate(averages[avgKey])}`) : null);
+      averages ? h('p', { class: 'small' }, `Market average last quarter: ${formatRate(averages[avgKey])}`) : null,
+      field === 'loanRate'
+        ? h('p', { class: 'small' }, `The loans you already have earn ${formatRate(bank.loanBookRate ?? bank.rates.loan)} on average. A new loan rate only applies to new borrowers.`)
+        : null);
   }
 
   // Gilts: buy only with whole £m of cash you have; sell only bonds you hold.
@@ -413,10 +416,10 @@ export function renderEnd(root, session, { onNewGame }) {
   let soloMessage = null;
   if (solo) {
     soloMessage = solo.goalMet
-      ? h('p', { class: 'result good' }, 'You beat both computer banks with no red quarters. Solo goal met!')
+      ? h('p', { class: 'result good' }, `You beat ${solo.rival} with no red quarters. Solo goal met!${solo.aheadOfBoth ? ' You even beat both computer banks.' : ''}`)
       : h('p', { class: 'result' }, !solo.survived ? 'Your bank failed. Try keeping more cash or bonds next time.'
-        : !solo.aheadOfComputers ? 'A computer bank grew faster than yours. Try again!'
-          : 'You beat the computer banks, but had a red quarter. Try to stay out of the red.');
+        : !solo.aheadOfRival ? `${solo.rival} grew its own money faster than you. Try again!`
+          : `You beat ${solo.rival}, but had a red quarter. Try to stay out of the red.`);
   }
   const players = game.banks.filter((b) => !b.isComputer);
 
