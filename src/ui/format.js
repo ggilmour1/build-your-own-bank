@@ -34,7 +34,7 @@ export function bufferSentence(percent) {
 // Tap-to-learn explanations, written for S1 to S3.
 export const GLOSSARY = {
   cash: 'Money your bank can use straight away. It is kept at the central bank and earns Bank Rate.',
-  gilts: 'Government bonds. Your bank lends money to the government. They earn a little less than cash, but you can sell them quickly if you need money.',
+  gilts: 'Government bonds. Your bank lends money to the government. They earn a little more than cash, and you can sell them quickly if you need money, but you cannot lend them out until you sell them.',
   loans: 'Money your bank has lent to people and businesses. Loans earn the most, but the money is tied up until it is paid back.',
   deposits: "Money savers have put in your bank. It belongs to them, so your bank owes it back whenever they ask.",
   equity: "Your bank's own money. Profits make it grow, losses and fines make it shrink. If it runs out, your bank fails.",
