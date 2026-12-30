@@ -1,8 +1,9 @@
 Feature: Computer banks
   When one person plays alone, two computer banks join the game so there is a market to compete in:
   High Street Bank (a traditional bank) and Zoom Bank (a challenger bank).
-  They keep the same rates all game, and stop lending before their safety buffer drops below 115%.
-  The solo goal is to grow your own money faster than both of them, with no red quarters.
+  They keep the same rates all game, and stop lending before their safety buffer gets low:
+  High Street Bank below 115%, Zoom Bank below 130%.
+  The solo goal is to grow your own money faster than the computer bank of your own type, with no red quarters.
 
   Scenario Outline: A solo game adds one computer bank of each type
     Given a solo game where the player runs a <type> bank
@@ -37,10 +38,11 @@ Feature: Computer banks
     Then "High Street Bank" pays savers 3.00% and charges borrowers 6.50%
     And "Zoom Bank" did not buy any government bonds or spend on marketing
 
-  Scenario Outline: Computer banks stop lending before their safety buffer drops below 115%
+  Scenario Outline: Computer banks stop lending before their safety buffer gets low
     Given a solo game where the player runs a <type> bank
     When the whole game is played with the player offering cheap 2% loans
-    Then no computer bank ever lent its safety buffer below 115%
+    Then "High Street Bank" never lent its safety buffer below 115%
+    And "Zoom Bank" never lent its safety buffer below 130%
 
     Examples:
       | type        |
@@ -51,3 +53,12 @@ Feature: Computer banks
     Given a solo game where the player runs a traditional bank
     When the whole game is played without the player changing anything
     Then every computer bank finished every quarter green
+
+  Scenario Outline: The solo goal is to beat the computer bank of your own type
+    Given a solo game where the player runs a <type> bank
+    Then the player's rival is "<rival>"
+
+    Examples:
+      | type        | rival            |
+      | traditional | High Street Bank |
+      | challenger  | Zoom Bank        |
