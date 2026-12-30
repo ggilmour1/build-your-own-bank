@@ -22,16 +22,17 @@ export function marketAverages(participants) {
   };
 }
 
-function marketingBoost(participant, type) {
-  return 1 + (participant.marketing || 0) * CONFIG.market.marketingBonusPerMillion * type.marketingMultiplier;
+function marketingBoost(participant, type, newsMultiplier = 1) {
+  return 1 + (participant.marketing || 0) * CONFIG.market.marketingBonusPerMillion * type.marketingMultiplier * newsMultiplier;
 }
 
 // How strongly a bank pulls customers. rateGap is in rate units (0.01 = 1 point),
 // positive when the offer is better for the customer than the market average.
 // Challengers' customers react more to the same gap (higher rateSensitivity).
 // A bigger bank (more reach) has more customers to start with.
-export function attractiveness(type, rateGap, boost, { useTrust }) {
-  const pull = Math.exp(CONFIG.market.rateResponse * type.rateSensitivity * (rateGap / PERCENT_POINT));
+// rateResponse can be raised by market news (savers hunting for the best rate).
+export function attractiveness(type, rateGap, boost, { useTrust, rateResponse = CONFIG.market.rateResponse }) {
+  const pull = Math.exp(rateResponse * type.rateSensitivity * (rateGap / PERCENT_POINT));
   return type.reach * (useTrust ? type.trust : 1) * pull * boost;
 }
 
@@ -61,21 +62,25 @@ export function loanDemand(averageLoanRate, reach = 1) {
 
 // Share of a bank's existing savings that leave this quarter.
 // Normal withdrawals, plus extra (up to the type's maximum) if its rate is below average.
-export function withdrawalRate(bankType, savingsRate, averageSavingsRate) {
+// News can make normal withdrawals bigger (withdrawalMultiplier).
+export function withdrawalRate(bankType, savingsRate, averageSavingsRate, withdrawalMultiplier = 1) {
   const type = getBankType(bankType);
   const below = Math.max(0, averageSavingsRate - savingsRate);
   const extraShare = Math.min(1, below / CONFIG.market.fullExtraWithdrawalGap);
-  return type.withdrawals.normal + type.withdrawals.extraMax * extraShare;
+  return type.withdrawals.normal * withdrawalMultiplier + type.withdrawals.extraMax * extraShare;
 }
 
 // Resolve the whole market for one quarter.
 // Returns the £m of new savings and loan demand each bank wins, keyed by bank id.
-export function resolveMarket(participants, { savingsPool = savingsPoolFor(totalReach(participants)) } = {}) {
+// effects: this quarter's news multipliers (see news.js); missing ones mean no change.
+export function resolveMarket(participants, { savingsPool = savingsPoolFor(totalReach(participants)), effects = {} } = {}) {
+  const fx = { loans: 1, withdrawals: 1, rateResponse: 1, marketing: 1, ...effects };
+  const rateResponse = CONFIG.market.rateResponse * fx.rateResponse;
   const averages = marketAverages(participants);
   const types = participants.map((p) => getBankType(p.bankType));
 
   const savingsWeights = participants.map((p, i) =>
-    attractiveness(types[i], p.savingsRate - averages.savingsRate, marketingBoost(p, types[i]), { useTrust: true }),
+    attractiveness(types[i], p.savingsRate - averages.savingsRate, marketingBoost(p, types[i], fx.marketing), { useTrust: true, rateResponse }),
   );
 
   // Borrowers prefer a LOWER rate, so the gap is turned round.
@@ -83,10 +88,10 @@ export function resolveMarket(participants, { savingsPool = savingsPoolFor(total
   const loanWeights = participants.map((p, i) =>
     p.canLend === false
       ? 0
-      : attractiveness(types[i], averages.loanRate - p.loanRate, marketingBoost(p, types[i]), { useTrust: false }),
+      : attractiveness(types[i], averages.loanRate - p.loanRate, marketingBoost(p, types[i], fx.marketing), { useTrust: false, rateResponse }),
   );
 
-  const totalLoanDemand = loanDemand(averages.loanRate, totalReach(participants));
+  const totalLoanDemand = loanDemand(averages.loanRate, totalReach(participants)) * fx.loans;
   const anyoneCanLend = loanWeights.some((w) => w > 0);
 
   const newSavings = shareOut(savingsPool, savingsWeights);
@@ -97,7 +102,7 @@ export function resolveMarket(participants, { savingsPool = savingsPoolFor(total
     result.banks[p.id] = {
       newSavings: newSavings[i],
       newLoanDemand: newLoanDemand[i],
-      withdrawalRate: withdrawalRate(p.bankType, p.savingsRate, averages.savingsRate),
+      withdrawalRate: withdrawalRate(p.bankType, p.savingsRate, averages.savingsRate, fx.withdrawals),
     };
   });
   return result;
