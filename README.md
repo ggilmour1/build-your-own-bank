@@ -27,17 +27,19 @@ Traditional banks are steady and slow. Challengers can grow faster, but one bad 
 | --- | --- |
 | **Savings rate** | What you pay savers. Higher wins more savers but costs more. |
 | **Loan rate** | What you charge borrowers. Lower wins more borrowers but earns less. |
-| **Government bonds (gilts)** | Safe, easy-to-sell savings for your bank. Buy or sell in £1m steps. |
+| **Government bonds (gilts)** | Safe, easy-to-sell savings for your bank. They earn a little more than cash but can't be lent out until you sell them. Buy or sell in £1m steps. |
 | **Marketing** | Spend money to win more customers this quarter. |
+
+Before you choose, read the **market news** and your **adviser's tip**. The news is different in every game: a housing boom brings more borrowers, pay rises bring more savers, and rumours about banks make savers nervous. The adviser looks at your bank and suggests what you could do to grow faster or stay safe.
 
 Then pass the device to the next player. When everyone has chosen, the quarter plays out:
 
-1. **Market news** – Bank Rate and the pools of new savers and borrowers
+1. **Market news** – this quarter's headline changes the pools of new savers and borrowers
 2. **Players decide** – the four decisions above
 3. **Market shares out** – savers and borrowers pick banks by rate, trust and marketing
 4. **Money moves** – interest in and out, running costs, repayments, withdrawals, new loans
 5. **Regulator check** – your safety buffer is green, amber or red
-6. **Quarter report** – balance sheet, profit and safety buffer for each bank
+6. **Quarter report** – profit and safety buffer for each bank, and **why it happened**: why you won or lost savers and borrowers, where your profit came from, and why your safety buffer moved
 
 ### 3. Keep your safety buffer green
 
@@ -67,7 +69,7 @@ The winner is the surviving bank that grows its own money (equity) by the bigges
 
 | Version | Adds |
 | --- | --- |
-| v0.1 | Core game: bank types, four decisions, safety buffer, 12 quarters |
+| v0.1 | Core game: bank types, four decisions, safety buffer, 12 quarters, market news and an adviser |
 | v0.2 | Bad debts: borrowers who don't pay back |
 | v0.3 | Bank Rate changes |
 | v0.4 | Stress events, such as a bank run |
