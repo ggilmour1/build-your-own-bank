@@ -6,6 +6,8 @@
 //   giltTrade: £m of gilts to buy (positive) or sell (negative).
 // Computer banks need no decisions: they keep their rates, trade no gilts and spend nothing on marketing.
 //
+// Each quarter's market news (news.js) changes the pools of savers and borrowers and how they behave.
+//
 // Phases, in order. Every phase keeps the balance sheet balanced, and the engine checks it after each one:
 //   1. decisions    rates set, gilts bought or sold (cash <-> gilts)
 //   2. savers       existing savers withdraw, new savers deposit (cash <-> deposits)
@@ -22,6 +24,7 @@ import { getBankType } from './bankTypes.js';
 import { resolveMarket, savingsPoolFor, totalReach } from './market.js';
 import { regulatorCheck, liquidAssets, stressOutflow } from './ratios.js';
 import { isBalanced } from './state.js';
+import { newsForQuarter, newsEffects } from './news.js';
 
 const QUARTER = 0.25;
 
@@ -82,7 +85,9 @@ export function resolveQuarter(game, decisions = {}) {
   const bankRate = next.bankRate;
   const active = next.banks.filter((b) => b.status === 'active');
 
-  const report = { quarter, bankRate, market: null, banks: {} };
+  const news = newsForQuarter(next, quarter);
+  const effects = newsEffects(news);
+  const report = { quarter, bankRate, news, market: null, banks: {} };
   const record = (bank, phase, details = {}) => {
     checkBalanced(bank, phase, quarter);
     report.banks[bank.id].phases.push({ phase, balanceSheet: { ...bank.balanceSheet }, ...details });
@@ -108,7 +113,7 @@ export function resolveQuarter(game, decisions = {}) {
   }
 
   // ---- market ----
-  const savingsPool = savingsPoolFor(totalReach(active)) + (next.pendingSavings || 0);
+  const savingsPool = savingsPoolFor(totalReach(active)) * effects.savings + (next.pendingSavings || 0);
   next.pendingSavings = 0;
   const market = resolveMarket(
     active.map((b) => ({
@@ -119,7 +124,7 @@ export function resolveQuarter(game, decisions = {}) {
       marketing: chosen[b.id].marketing,
       canLend: !b.lendingBlocked,
     })),
-    { savingsPool },
+    { savingsPool, effects },
   );
   report.market = { averages: market.averages, savingsPool, loanDemand: market.loanDemand };
 
@@ -158,7 +163,7 @@ export function resolveQuarter(game, decisions = {}) {
     const interestIn =
       opening.loans * bank.rates.loan * QUARTER +
       Math.max(0, opening.reserves) * bankRate * QUARTER +
-      opening.gilts * (bankRate - CONFIG.giltSpread) * QUARTER;
+      opening.gilts * (bankRate + CONFIG.giltPremium) * QUARTER;
     const interestOut =
       opening.deposits * bank.rates.savings * QUARTER +
       opening.emergencyBorrowing * (bankRate + CONFIG.emergencyPremium) * QUARTER;
@@ -199,6 +204,7 @@ export function resolveQuarter(game, decisions = {}) {
     const summary = {
       quarter,
       profit,
+      news,
       status: check.status,
       lcrPercent: check.percent,
       fine: check.fine,
