@@ -4,7 +4,7 @@ A browser game for 1 to 4 players that teaches how a bank works. Each player run
 
 Designed for S1 to S3 pupils (about 11 to 14) in STEM sessions. Played on one laptop, iPad or classroom screen, with players taking turns (hot-seat).
 
-**Play it:** https://ggilmour1.github.io/build-your-own-bank/ (coming soon)
+**Play it:** https://ggilmour1.github.io/build-your-own-bank/
 
 ## How to play
 
