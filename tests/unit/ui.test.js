@@ -89,12 +89,14 @@ describe('scoring', () => {
     assert.deepEqual(standings(game).map((r) => r.id), ['p3', 'p1', 'p2']);
   });
 
-  test('solo goal: ahead of both computer banks with no red quarters', () => {
+  test('solo goal: ahead of the computer bank of your own type, with no red quarters', () => {
     let game = createGame({ players: players('traditional') });
     while (game.phase !== 'finished') game = resolveQuarter(game, { p1: { loanRate: 0.15 } }).game;
     const result = soloResult(game);
     assert.equal(typeof result.goalMet, 'boolean');
-    assert.equal(result.goalMet, result.survived && result.aheadOfComputers && result.noRedQuarters);
+    assert.equal(result.goalMet, result.survived && result.aheadOfRival && result.noRedQuarters);
+    assert.equal(result.rival, 'High Street Bank');
+    assert.equal(soloResult(createGame({ players: players('challenger') })).rival, 'Zoom Bank');
     assert.equal(soloResult(createGame({ players: players('traditional', 'challenger') })), null);
   });
 });
