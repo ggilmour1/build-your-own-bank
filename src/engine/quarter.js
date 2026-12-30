@@ -10,7 +10,8 @@
 //   1. decisions    rates set, gilts bought or sold (cash <-> gilts)
 //   2. savers       existing savers withdraw, new savers deposit (cash <-> deposits)
 //   3. repayments   borrowers repay part of their loans (loans -> cash)
-//   4. lending      new loans, only as far as the bank has cash (cash -> loans)
+//   4. lending      new loans, only as far as the bank has cash (cash -> loans);
+//                   computer banks also keep their safety buffer above a floor
 //   5. interest     interest earned and paid on the opening balances (cash <-> equity)
 //   6. costs        running costs and marketing (cash -> equity)
 //   7. emergency    borrow if cash is below zero, repay if there is spare cash
@@ -18,8 +19,8 @@
 
 import { CONFIG } from './config.js';
 import { getBankType } from './bankTypes.js';
-import { resolveMarket } from './market.js';
-import { regulatorCheck } from './ratios.js';
+import { resolveMarket, savingsPoolFor, totalReach } from './market.js';
+import { regulatorCheck, liquidAssets, stressOutflow } from './ratios.js';
 import { isBalanced } from './state.js';
 
 const QUARTER = 0.25;
@@ -107,7 +108,7 @@ export function resolveQuarter(game, decisions = {}) {
   }
 
   // ---- market ----
-  const savingsPool = CONFIG.market.newSavingsPool + (next.pendingSavings || 0);
+  const savingsPool = savingsPoolFor(totalReach(active)) + (next.pendingSavings || 0);
   next.pendingSavings = 0;
   const market = resolveMarket(
     active.map((b) => ({
@@ -142,7 +143,13 @@ export function resolveQuarter(game, decisions = {}) {
 
     // ---- 4. lending ----
     const demand = bank.lendingBlocked ? 0 : offer.newLoanDemand;
-    const newLoans = Math.min(demand, Math.max(0, bs.reserves));
+    let lendable = Math.max(0, bs.reserves);
+    if (bank.isComputer) {
+      // Computer banks stop lending before their safety buffer falls below the floor.
+      const spare = liquidAssets(bs) - CONFIG.computerBanks.lendingBufferFloor * stressOutflow(bank);
+      lendable = Math.min(lendable, Math.max(0, spare));
+    }
+    const newLoans = Math.min(demand, lendable);
     bs.loans += newLoans;
     bs.reserves -= newLoans;
     record(bank, 'lending', { loanDemand: demand, newLoans, lostDemand: demand - newLoans, blocked: bank.lendingBlocked });
