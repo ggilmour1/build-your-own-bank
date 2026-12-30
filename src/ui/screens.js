@@ -7,7 +7,9 @@ import { lcrPercent, safetyBufferStatus } from '../engine/ratios.js';
 import { standings, soloResult } from '../engine/score.js';
 import { COMPUTER_BANKS } from '../engine/state.js';
 import { currentBank, humanBanks } from './modes/hotseat.js';
-import { h, clear } from './dom.js';
+import { h, svg, clear } from './dom.js';
+import { growthSeries, bufferHistory, tipsFor } from './history.js';
+import { describeSave } from './save.js';
 import {
   formatMoney, formatMoneyExact, formatChange, formatRate, formatPercent, bufferSentence, STATUS_LABEL, GLOSSARY,
 } from './format.js';
@@ -70,13 +72,17 @@ function balanceSheet(bank) {
       row('Own money', 'equity', bs.equity)));
 }
 
+function menuButton(onMenu) {
+  return onMenu ? h('button', { type: 'button', class: 'link', onclick: onMenu }, 'Back to the start screen (your game is saved)') : null;
+}
+
 function typeBadge(bankType) {
   return h('span', { class: `badge ${bankType}` }, getBankType(bankType).name);
 }
 
 // ---------- setup ----------
 
-export function renderSetup(root, { onStart }) {
+export function renderSetup(root, { onStart, saved = null, onResume }) {
   clear(root);
   let count = 1;
   const players = [0, 1, 2, 3].map(() => ({ name: '', bankType: 'traditional' }));
@@ -130,6 +136,11 @@ export function renderSetup(root, { onStart }) {
   root.append(h('main', { class: 'screen setup' },
     h('h1', {}, 'Build your own bank'),
     h('p', { class: 'lead' }, `Run a bank for ${CONFIG.gameLengthQuarters} quarters. Win savers, lend to borrowers, pay your costs and keep your safety buffer green.`),
+    saved ? h('section', { class: 'resume' },
+      h('h2', {}, 'Carry on where you left off'),
+      h('p', {}, describeSave(saved)),
+      h('button', { type: 'button', class: 'primary', onclick: () => onResume(saved) }, 'Continue the game'),
+      h('p', { class: 'small' }, 'Or set up a new game below. Starting a new game replaces the saved one.')) : null,
     h('section', {}, h('h2', {}, 'How many players?'), h('div', { class: 'counts' }, countButtons), soloNote),
     list,
     h('button', {
@@ -140,19 +151,20 @@ export function renderSetup(root, { onStart }) {
 
 // ---------- pass the device ----------
 
-export function renderPass(root, session, { onReady }) {
+export function renderPass(root, session, { onReady, onMenu }) {
   clear(root);
   const bank = currentBank(session);
   root.append(h('main', { class: 'screen pass' },
     h('p', { class: 'small' }, `Quarter ${session.game.quarter} of ${session.game.totalQuarters}`),
     h('h1', {}, `Pass to ${bank.name}`),
     h('p', {}, 'Everyone else, look away while they choose.'),
-    h('button', { type: 'button', class: 'primary', onclick: onReady }, `I'm ${bank.name}: show my bank`)));
+    h('button', { type: 'button', class: 'primary', onclick: onReady }, `I'm ${bank.name}: show my bank`),
+    menuButton(onMenu)));
 }
 
 // ---------- decisions ----------
 
-export function renderDecide(root, session, { onSubmit }) {
+export function renderDecide(root, session, { onSubmit, onMenu }) {
   clear(root);
   const bank = currentBank(session);
   const bs = bank.balanceSheet;
@@ -219,7 +231,8 @@ export function renderDecide(root, session, { onSubmit }) {
       h('div', { class: 'control' },
         h('div', { class: 'control-head' }, marketing.label), marketing.text,
         h('div', { class: 'options' }, marketingButtons))),
-    h('button', { type: 'button', class: 'primary', onclick: () => onSubmit({ ...choice }) }, 'Lock in my decisions')));
+    h('button', { type: 'button', class: 'primary', onclick: () => onSubmit({ ...choice }) }, 'Lock in my decisions'),
+    menuButton(onMenu)));
 }
 
 // ---------- quarter report ----------
@@ -262,7 +275,7 @@ function newsFor(bankReport) {
   return news.join(' · ') || '—';
 }
 
-export function renderReport(root, session, { onContinue }) {
+export function renderReport(root, session, { onContinue, onMenu }) {
   clear(root);
   const { game, lastReport: report } = session;
   const rows = game.banks
@@ -287,15 +300,87 @@ export function renderReport(root, session, { onContinue }) {
           h('td', {}, newsFor(r))))))),
     rows.filter(({ bank }) => !bank.isComputer).map(({ bank, r }) =>
       h('details', { class: 'detail' }, h('summary', {}, `What happened at ${bank.name}`), whatHappened(r))),
-    h('button', { type: 'button', class: 'primary', onclick: onContinue }, finished ? 'See final results' : 'Next quarter')));
+    h('button', { type: 'button', class: 'primary', onclick: onContinue }, finished ? 'See final results' : 'Next quarter'),
+    menuButton(onMenu)));
 }
 
 // ---------- end of game ----------
 
+const BANK_COLOURS = ['#1f5fd1', '#c2410c', '#0f766e', '#7c3aed', '#4b5563', '#9ca3af'];
+
+// Line chart: growth in own money (%) after each quarter, one line per bank.
+function growthChart(game) {
+  const W = 640, H = 280, left = 48, right = 56, top = 16, bottom = 36;
+  const lines = game.banks.map((bank, i) => ({ bank, colour: BANK_COLOURS[i % BANK_COLOURS.length], points: growthSeries(bank) }));
+  const values = lines.flatMap((l) => l.points.map((p) => p.growthPercent));
+  const yMin = Math.min(0, Math.floor(Math.min(...values) / 10) * 10);
+  const yMax = Math.max(10, Math.ceil(Math.max(...values) / 10) * 10);
+  const tickStep = yMax - yMin > 80 ? 20 : 10;
+  const x = (q) => left + (q / game.totalQuarters) * (W - left - right);
+  const y = (v) => top + ((yMax - v) / (yMax - yMin)) * (H - top - bottom);
+
+  const grid = [];
+  for (let v = yMin; v <= yMax; v += tickStep) {
+    grid.push(svg('line', { x1: left, x2: W - right, y1: y(v), y2: y(v), class: v === 0 ? 'axis' : 'grid' }));
+    grid.push(svg('text', { x: left - 8, y: y(v) + 4, 'text-anchor': 'end', class: 'tick' }, `${v}%`));
+  }
+  const xTicks = [0, 3, 6, 9, 12].filter((q) => q <= game.totalQuarters).map((q) =>
+    svg('text', { x: x(q), y: H - bottom + 20, 'text-anchor': 'middle', class: 'tick' }, q === 0 ? 'Start' : `Q${q}`));
+
+  // End labels: placed beside each line's last point, nudged apart so close finishes don't overlap.
+  const labelY = new Map();
+  const ends = lines.map((l) => ({ l, y: y(l.points.at(-1).growthPercent) })).sort((a, b) => a.y - b.y);
+  let previous = -Infinity;
+  for (const end of ends) {
+    const placed = Math.max(end.y, previous + 15);
+    labelY.set(end.l, placed);
+    previous = placed;
+  }
+
+  const drawn = lines.map((l) => {
+    const last = l.points.at(-1);
+    return svg('g', {},
+      svg('polyline', {
+        points: l.points.map((p) => `${x(p.quarter)},${y(p.growthPercent)}`).join(' '),
+        fill: 'none', stroke: l.colour, 'stroke-width': l.bank.isComputer ? 2 : 3,
+        'stroke-dasharray': l.bank.isComputer ? '6 4' : null, 'stroke-linejoin': 'round',
+      }),
+      svg('circle', { cx: x(last.quarter), cy: y(last.growthPercent), r: 4, fill: l.colour }),
+      svg('text', { x: x(last.quarter) + 8, y: labelY.get(l) + 4, class: 'end-label', fill: l.colour }, formatPercent(last.growthPercent)));
+  });
+
+  const summary = lines.map((l) => `${l.bank.name} ${formatPercent(l.points.at(-1).growthPercent)}`).join(', ');
+  return h('figure', { class: 'chart' },
+    svg('svg', { viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': `Growth in own money over the game: ${summary}` }, grid, xTicks, drawn),
+    h('figcaption', { class: 'legend' }, lines.map((l) => h('span', { class: 'key' },
+      h('span', { class: `swatch ${l.bank.isComputer ? 'dashed' : ''}`, style: `border-color:${l.colour}` }),
+      l.bank.name, l.bank.isComputer ? ' (computer)' : ''))));
+}
+
+// A row of coloured squares per bank: its safety buffer at the end of every quarter.
+function bufferTable(game) {
+  const quarters = Array.from({ length: game.totalQuarters }, (_, i) => i + 1);
+  return h('div', { class: 'table-wrap' },
+    h('table', { class: 'buffers' },
+      h('thead', {}, h('tr', {}, h('th', { scope: 'col' }, 'Bank'), quarters.map((q) => h('th', { scope: 'col' }, `Q${q}`)))),
+      h('tbody', {}, game.banks.map((bank) => {
+        const byQuarter = new Map(bufferHistory(bank).map((b) => [b.quarter, b]));
+        return h('tr', {},
+          h('th', { scope: 'row' }, bank.name),
+          quarters.map((q) => {
+            const b = byQuarter.get(q);
+            return b
+              ? h('td', { class: `cell ${b.status}`, title: `Quarter ${q}: ${STATUS_LABEL[b.status]}, ${b.percent}%` }, `${b.percent}`)
+              : h('td', { class: 'cell none' }, '–');
+          }));
+      }))));
+}
+
 export function renderEnd(root, session, { onNewGame }) {
   clear(root);
-  const table = standings(session.game);
-  const solo = soloResult(session.game);
+  const { game } = session;
+  const table = standings(game);
+  const solo = soloResult(game);
   let soloMessage = null;
   if (solo) {
     soloMessage = solo.goalMet
@@ -304,6 +389,8 @@ export function renderEnd(root, session, { onNewGame }) {
         : !solo.aheadOfComputers ? 'A computer bank grew faster than yours. Try again!'
           : 'You beat the computer banks, but had a red quarter. Try to stay out of the red.');
   }
+  const players = game.banks.filter((b) => !b.isComputer);
+
   root.append(h('main', { class: 'screen end' },
     h('h1', {}, 'Final results'),
     soloMessage,
@@ -318,5 +405,18 @@ export function renderEnd(root, session, { onNewGame }) {
           h('td', {}, String(row.greenQuarters)),
           h('td', {}, row.survived ? String(Math.round(row.score)).replace('-', '−') : 'failed')))))),
     h('p', { class: 'small' }, `Score = growth in own money (%) + ${CONFIG.greenQuarterBonus} points for every green quarter.`),
+
+    h('h2', {}, 'How each bank grew its own money'),
+    growthChart(game),
+
+    h('h2', {}, 'Safety buffer, quarter by quarter'),
+    h('p', { class: 'small' }, 'Green is 100% or more, amber is 75% to 99%, red is below 75%.'),
+    bufferTable(game),
+
+    players.map((bank) => {
+      const tips = tipsFor(bank);
+      return tips.length ? h('section', { class: 'tips' }, h('h2', {}, `How did ${bank.name} do?`), h('ul', {}, tips.map((t) => h('li', {}, t)))) : null;
+    }),
+
     h('button', { type: 'button', class: 'primary', onclick: onNewGame }, 'Play again')));
 }
