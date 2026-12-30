@@ -247,7 +247,36 @@ describe('regulator and failure', () => {
     if (state.phase !== 'finished') {
       const next = resolveQuarter(state, {});
       assert.equal(next.report.banks.p2, undefined, 'a failed bank takes no part');
-      near(next.report.market.savingsPool, CONFIG.market.newSavingsPool + state.pendingSavings);
+      // only the traditional bank (reach 1) is left, plus the failed bank's savers
+      near(next.report.market.savingsPool, CONFIG.market.newSavingsPerReach * 1 + state.pendingSavings);
+    }
+  });
+});
+
+describe('computer banks', () => {
+  test('a computer bank never lends its safety buffer below 115%', () => {
+    const floor = CONFIG.computerBanks.lendingBufferFloor;
+    for (const type of TYPES) {
+      let game = createGame({ players: [{ bankType: type }], seed: `cpu-${type}` });
+      while (game.phase !== 'finished') {
+        const { game: next, report } = resolveQuarter(game, { p1: { loanRate: 0.02 } }); // a rival offering cheap loans
+        for (const bank of game.banks.filter((b) => b.isComputer && b.status === 'active')) {
+          const lending = report.banks[bank.id].phases.find((p) => p.phase === 'lending');
+          const bs = lending.balanceSheet;
+          const stressRate = { traditional: 0.10, challenger: 0.15 }[bank.bankType];
+          const buffer = (bs.reserves + bs.gilts) / (stressRate * bs.deposits + bs.emergencyBorrowing);
+          assert.ok(lending.newLoans < CLOSE || buffer >= floor - CLOSE, `${bank.id} lent down to ${buffer}`);
+        }
+        game = next;
+      }
+    }
+  });
+
+  test('left alone, the computer banks stay green all game', () => {
+    let game = createGame({ players: [{ bankType: 'traditional' }], seed: 'cpu-green' });
+    while (game.phase !== 'finished') game = resolveQuarter(game, {}).game;
+    for (const bank of game.banks.filter((b) => b.isComputer)) {
+      assert.ok(bank.history.every((h) => h.status === 'green'), `${bank.name}: ${bank.history.map((h) => h.status)}`);
     }
   });
 });
