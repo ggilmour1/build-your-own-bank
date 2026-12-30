@@ -102,14 +102,14 @@ describe('the balance sheet balances after every phase', () => {
 describe('interest and costs', () => {
   const { report } = resolveQuarter(twoPlayerGame(), {});
 
-  test('a traditional bank on default rates makes £0.34m profit in quarter 1', () => {
-    // income 1.38125 + 0.08 + 0.065625 - savers 0.675 - running costs 0.5125
-    near(report.banks.p1.profit, 0.339375);
+  test('a traditional bank on default rates makes £0.35m profit in quarter 1', () => {
+    // income 1.38125 + cash 0.08 + gilts 0.07875 (4.5%) - savers 0.675 - running costs 0.5125
+    near(report.banks.p1.profit, 0.3525);
   });
 
   test('a challenger bank on default rates makes £0.28m profit in quarter 1', () => {
-    // income 0.735 + 0.05 + 0.028125 - savers 0.385 - running costs 0.1525
-    near(report.banks.p2.profit, 0.275625);
+    // income 0.735 + cash 0.05 + gilts 0.03375 (4.5%) - savers 0.385 - running costs 0.1525
+    near(report.banks.p2.profit, 0.28125);
   });
 
   test('marketing is paid for out of profit', () => {
