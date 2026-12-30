@@ -1,7 +1,8 @@
 import { Given, When, Then } from '@cucumber/cucumber';
 import assert from 'node:assert/strict';
 
-import { CONFIG } from '../../../src/engine/config.js';
+import { computerLendingFloor } from '../../../src/engine/config.js';
+import { soloResult } from '../../../src/engine/score.js';
 import { createGame } from '../../../src/engine/state.js';
 import { resolveQuarter } from '../../../src/engine/quarter.js';
 import { liquidAssets, stressOutflow } from '../../../src/engine/ratios.js';
@@ -82,17 +83,22 @@ Then('{string} did not buy any government bonds or spend on marketing', function
   assert.equal(phases.find((p) => p.phase === 'costs').marketing, 0);
 });
 
-Then('no computer bank ever lent its safety buffer below 115%', function () {
-  const floor = CONFIG.computerBanks.lendingBufferFloor;
+Then('{string} never lent its safety buffer below {int}%', function (name, percent) {
+  const bank = this.game.banks.find((b) => b.name === name);
+  const floor = percent / 100;
+  assert.equal(floor, computerLendingFloor(bank.bankType), 'the scenario and the game settings disagree');
   for (const report of this.reports) {
-    for (const bank of this.game.banks.filter((b) => b.isComputer)) {
-      const lending = report.banks[bank.id]?.phases.find((p) => p.phase === 'lending');
-      if (!lending || lending.newLoans < CLOSE) continue;
-      const after = { ...bank, balanceSheet: lending.balanceSheet };
-      const buffer = liquidAssets(after.balanceSheet) / stressOutflow(after);
-      assert.ok(buffer >= floor - CLOSE, `${bank.name} lent down to ${Math.round(buffer * 100)}% in quarter ${report.quarter}`);
-    }
+    const lending = report.banks[bank.id]?.phases.find((p) => p.phase === 'lending');
+    if (!lending || lending.newLoans < CLOSE) continue;
+    const buffer = liquidAssets(lending.balanceSheet) / stressOutflow({ ...bank, balanceSheet: lending.balanceSheet });
+    assert.ok(buffer >= floor - CLOSE, `${bank.name} lent down to ${Math.round(buffer * 100)}% in quarter ${report.quarter}`);
   }
+});
+
+Then('the player\'s rival is {string}', function (name) {
+  let game = this.game;
+  while (game.phase !== 'finished') game = resolveQuarter(game, {}).game;
+  assert.equal(soloResult(game).rival, name);
 });
 
 Then('every computer bank finished every quarter green', function () {
