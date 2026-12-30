@@ -33,7 +33,8 @@ export const CONFIG = deepFreeze({
   loanRepaymentRate: 0.05,     // share of each loan book repaid per quarter
 
   // Computer banks (solo play) keep fixed rates but stop lending before their safety buffer gets low.
-  computerBanks: { lendingBufferFloor: 1.15 }, // lend only while the buffer stays at 115% or more
+  // Each type has its own floor: it lends only while its buffer stays at this level or more.
+  computerBanks: { lendingBufferFloor: { traditional: 1.15, challenger: 1.3 } },
 
   // Safety buffer (game LCR) bands, as fractions: 1.0 = 100%
   lcrBands: { green: 1.0, amber: 0.75 },
@@ -49,3 +50,8 @@ export const CONFIG = deepFreeze({
     marketingLevels: [0, 0.1, 0.25, 0.5],
   },
 });
+
+// The safety-buffer floor below which a computer bank of this type stops lending.
+export function computerLendingFloor(bankType) {
+  return CONFIG.computerBanks.lendingBufferFloor[bankType];
+}
