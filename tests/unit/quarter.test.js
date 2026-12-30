@@ -1,7 +1,7 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { CONFIG } from '../../src/engine/config.js';
+import { CONFIG, computerLendingFloor } from '../../src/engine/config.js';
 import { createGame, isBalanced } from '../../src/engine/state.js';
 import { createRng } from '../../src/engine/rng.js';
 import { resolveQuarter, normaliseDecision, PHASES } from '../../src/engine/quarter.js';
@@ -102,9 +102,9 @@ describe('the balance sheet balances after every phase', () => {
 describe('interest and costs', () => {
   const { report } = resolveQuarter(twoPlayerGame(), {});
 
-  test('a traditional bank on default rates makes £0.35m profit in quarter 1', () => {
-    // income 1.38125 + cash 0.08 + gilts 0.07875 (4.5%) - savers 0.675 - running costs 0.5125
-    near(report.banks.p1.profit, 0.3525);
+  test('a traditional bank on default rates makes £0.56m profit in quarter 1', () => {
+    // income 1.38125 + cash 0.08 + gilts 0.07875 (4.5%) - savers 0.675 - running costs (0.15 + 85 × 0.75% ÷ 4) 0.309375
+    near(report.banks.p1.profit, 0.555625);
   });
 
   test('a challenger bank on default rates makes £0.28m profit in quarter 1', () => {
@@ -254,8 +254,7 @@ describe('regulator and failure', () => {
 });
 
 describe('computer banks', () => {
-  test('a computer bank never lends its safety buffer below 115%', () => {
-    const floor = CONFIG.computerBanks.lendingBufferFloor;
+  test('a computer bank never lends its safety buffer below its floor', () => {
     for (const type of TYPES) {
       let game = createGame({ players: [{ bankType: type }], seed: `cpu-${type}` });
       while (game.phase !== 'finished') {
@@ -265,6 +264,7 @@ describe('computer banks', () => {
           const bs = lending.balanceSheet;
           const stressRate = { traditional: 0.10, challenger: 0.15 }[bank.bankType];
           const buffer = (bs.reserves + bs.gilts) / (stressRate * bs.deposits + bs.emergencyBorrowing);
+          const floor = computerLendingFloor(bank.bankType);
           assert.ok(lending.newLoans < CLOSE || buffer >= floor - CLOSE, `${bank.id} lent down to ${buffer}`);
         }
         game = next;
