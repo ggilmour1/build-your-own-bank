@@ -1,7 +1,8 @@
 // Scoring and standings. Pure functions.
 //   Score = % growth in equity + 2 points for every green quarter.
 //   Surviving banks always rank above failed ones.
-//   Solo goal: finish ahead of both computer banks (by % growth in equity), with no red quarters.
+//   Solo goal: grow your own money (% growth in equity) faster than the computer bank of your own type,
+//   with no red quarters. Same starting bank, so it comes down to who runs it better.
 
 import { CONFIG } from './config.js';
 
@@ -38,8 +39,13 @@ export function soloResult(game) {
   if (humans.length !== 1) return null;
   const me = humans[0];
   const computers = game.banks.filter((b) => b.isComputer);
+  const rival = computers.find((c) => c.bankType === me.bankType);
   const survived = me.status === 'active';
-  const aheadOfComputers = computers.every((c) => growthPercent(me) > growthPercent(c));
+  const aheadOfRival = growthPercent(me) > growthPercent(rival);
+  const aheadOfBoth = computers.every((c) => growthPercent(me) > growthPercent(c));
   const noRedQuarters = me.history.every((h) => h.status !== 'red');
-  return { survived, aheadOfComputers, noRedQuarters, goalMet: survived && aheadOfComputers && noRedQuarters };
+  return {
+    survived, rival: rival.name, aheadOfRival, aheadOfBoth, noRedQuarters,
+    goalMet: survived && aheadOfRival && noRedQuarters,
+  };
 }
