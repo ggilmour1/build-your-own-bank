@@ -26,7 +26,7 @@ Traditional banks are steady and slow. Challengers can grow faster, but one bad 
 | Decision | What it does |
 | --- | --- |
 | **Savings rate** | What you pay savers. Higher wins more savers but costs more. |
-| **Loan rate** | What you charge borrowers. Lower wins more borrowers but earns less. |
+| **Loan rate** | What you charge new borrowers. Lower wins more borrowers but earns less. Loans you've already made keep the rate they were made at, like a fixed-rate mortgage. |
 | **Government bonds (gilts)** | Safe, easy-to-sell savings for your bank. They earn a little more than cash but can't be lent out until you sell them. Buy or sell in £1m steps. |
 | **Marketing** | Spend money to win more customers this quarter. |
 
@@ -55,7 +55,7 @@ If your cash runs out, your bank borrows in an emergency at a penalty rate. If t
 
 ### 4. Win
 
-The winner is the surviving bank that grows its own money (equity) by the biggest percentage, plus 2 points for every green quarter. Playing alone? Two computer banks join, one of each type. Aim to finish ahead of both computer banks, with no red quarters.
+The winner is the surviving bank that grows its own money (equity) by the biggest percentage, plus 2 points for every green quarter. Playing alone? Two computer banks join, one of each type. Your goal is to grow your own money faster than the computer bank of your own type (same starting bank, so it's about who runs it better), with no red quarters.
 
 ## What you'll learn
 
