@@ -5,6 +5,7 @@ import { CONFIG } from '../engine/config.js';
 import { BANK_TYPES, BANK_TYPE_IDS, getBankType } from '../engine/bankTypes.js';
 import { lcrPercent, safetyBufferStatus } from '../engine/ratios.js';
 import { standings, soloResult } from '../engine/score.js';
+import { COMPUTER_BANKS } from '../engine/state.js';
 import { currentBank, humanBanks } from './modes/hotseat.js';
 import { h, clear } from './dom.js';
 import {
@@ -80,6 +81,12 @@ export function renderSetup(root, { onStart }) {
   let count = 1;
   const players = [0, 1, 2, 3].map(() => ({ name: '', bankType: 'traditional' }));
   const list = h('div', { class: 'players' });
+  const soloNote = h('p', { class: 'small' });
+  function drawSoloNote() {
+    soloNote.textContent = count === 1
+      ? `Playing alone, you take on two computer banks: ${COMPUTER_BANKS.map((c) => `${c.name} (${getBankType(c.bankType).name.toLowerCase()})`).join(' and ')}. They keep the same rates all game and stop lending before their safety buffer drops below ${Math.round(CONFIG.computerBanks.lendingBufferFloor * 100)}%. Can you grow faster than both?`
+      : 'Playing alone? Two computer banks join you, one of each type.';
+  }
 
   function drawPlayers() {
     clear(list);
@@ -114,15 +121,16 @@ export function renderSetup(root, { onStart }) {
       count = n;
       countButtons.forEach((b, i) => { b.classList.toggle('chosen', i + 1 === n); b.setAttribute('aria-pressed', String(i + 1 === n)); });
       drawPlayers();
+      drawSoloNote();
     },
   }, String(n)));
 
   drawPlayers();
+  drawSoloNote();
   root.append(h('main', { class: 'screen setup' },
     h('h1', {}, 'Build your own bank'),
     h('p', { class: 'lead' }, `Run a bank for ${CONFIG.gameLengthQuarters} quarters. Win savers, lend to borrowers, pay your costs and keep your safety buffer green.`),
-    h('section', {}, h('h2', {}, 'How many players?'), h('div', { class: 'counts' }, countButtons),
-      h('p', { class: 'small' }, 'Playing alone? Two computer banks join you, one of each type.')),
+    h('section', {}, h('h2', {}, 'How many players?'), h('div', { class: 'counts' }, countButtons), soloNote),
     list,
     h('button', {
       type: 'button', class: 'primary',
@@ -269,9 +277,10 @@ export function renderReport(root, session, { onContinue }) {
       `${formatMoney(report.market.savingsPool)} of new savings · ${formatMoney(report.market.loanDemand)} of loan demand`),
     h('div', { class: 'table-wrap' },
       h('table', {},
-        h('thead', {}, h('tr', {}, ['Bank', 'Profit', 'Own money', 'Safety buffer', 'News'].map((c) => h('th', { scope: 'col' }, c)))),
+        h('thead', {}, h('tr', {}, ['Bank', 'Savings / loan rate', 'Profit', 'Own money', 'Safety buffer', 'News'].map((c) => h('th', { scope: 'col' }, c)))),
         h('tbody', {}, rows.map(({ bank, r }) => h('tr', { class: r.failed ? 'failed' : '' },
           h('th', { scope: 'row' }, bank.name, bank.isComputer ? h('span', { class: 'small' }, ' (computer)') : null),
+          h('td', {}, `${formatRate(bank.rates.savings)} / ${formatRate(bank.rates.loan)}`),
           h('td', {}, formatChange(r.profit)),
           h('td', {}, formatMoney(r.closing.equity)),
           h('td', {}, statusPill(r.status, r.lcrPercent)),
