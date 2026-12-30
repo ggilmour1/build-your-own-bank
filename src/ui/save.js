@@ -37,7 +37,7 @@ function looksValid(saved) {
   const s = saved?.session;
   return saved?.saveVersion === SAVE_VERSION
     && s && SCREENS.includes(s.screen)
-    && s.game?.version === 1
+    && s.game?.version === 2
     && Array.isArray(s.game.banks) && s.game.banks.length > 0
     && Array.isArray(s.queue);
 }
