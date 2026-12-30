@@ -15,7 +15,7 @@ export const CONFIG = deepFreeze({
 
   // Central bank
   bankRate: 0.04,              // fixed in v0.1
-  giltSpread: 0.0025,          // gilts earn Bank Rate minus this
+  giltPremium: 0.005,          // gilts earn Bank Rate plus this: a bit more than cash, but they can't be lent out
   emergencyPremium: 0.02,      // emergency borrowing costs Bank Rate plus this
 
   // Market (shared by all banks each quarter)
