@@ -53,7 +53,7 @@ If your cash runs out, your bank borrows in an emergency at a penalty rate. If t
 
 ### 4. Win
 
-The winner is the surviving bank that grows its own money (equity) by the biggest percentage, plus 2 points for every green quarter. Playing alone? Two computer banks join, one of each type. Aim to grow your equity by 40% with no red quarters.
+The winner is the surviving bank that grows its own money (equity) by the biggest percentage, plus 2 points for every green quarter. Playing alone? Two computer banks join, one of each type. Aim to finish ahead of both computer banks, with no red quarters.
 
 ## What you'll learn
 
