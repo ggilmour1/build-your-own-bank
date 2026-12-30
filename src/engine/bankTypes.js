@@ -25,7 +25,7 @@ export const BANK_TYPES = deepFreeze({
       equity: 10,
     },
     defaultRates: { savings: 0.03, loan: 0.065 },
-    costs: { fixedPerQuarter: 0.3, loanServicingAnnual: 0.01 },
+    costs: { fixedPerQuarter: 0.15, loanServicingAnnual: 0.0075 }, // still more than a challenger, tuned so both types can win
     reach: 1,                   // size of its customer base: sets its share of the market at equal rates
     trust: 1.2,                 // wins 20% more savers at the same rate
     rateSensitivity: 1,         // how strongly savers and borrowers react to rate gaps
