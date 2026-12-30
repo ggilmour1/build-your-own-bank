@@ -26,6 +26,7 @@ export const BANK_TYPES = deepFreeze({
     },
     defaultRates: { savings: 0.03, loan: 0.065 },
     costs: { fixedPerQuarter: 0.3, loanServicingAnnual: 0.01 },
+    reach: 1,                   // size of its customer base: sets its share of the market at equal rates
     trust: 1.2,                 // wins 20% more savers at the same rate
     rateSensitivity: 1,         // how strongly savers and borrowers react to rate gaps
     withdrawals: { normal: 0.05, extraMax: 0.05 },
@@ -46,6 +47,7 @@ export const BANK_TYPES = deepFreeze({
     },
     defaultRates: { savings: 0.035, loan: 0.07 },
     costs: { fixedPerQuarter: 0.1, loanServicingAnnual: 0.005 },
+    reach: 0.5,                 // half the size, so half the customers at equal rates
     trust: 1.0,
     rateSensitivity: 2,
     withdrawals: { normal: 0.08, extraMax: 0.10 },
