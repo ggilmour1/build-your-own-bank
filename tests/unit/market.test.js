@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { CONFIG } from '../../src/engine/config.js';
 import { BANK_TYPES } from '../../src/engine/bankTypes.js';
 import { createRng } from '../../src/engine/rng.js';
-import { resolveMarket, loanDemand, withdrawalRate, shareOut } from '../../src/engine/market.js';
+import { resolveMarket, loanDemand, withdrawalRate, shareOut, totalReach, savingsPoolFor } from '../../src/engine/market.js';
 
 const STEP = CONFIG.decisions.rateStep;
 const CLOSE = 1e-9;
@@ -38,7 +38,7 @@ describe('shares always add up to the pool', () => {
     forManyMarkets('savings-sum', (market) => {
       const result = resolveMarket(market);
       const total = sum(Object.values(result.banks).map((b) => b.newSavings));
-      assert.ok(Math.abs(total - CONFIG.market.newSavingsPool) < CLOSE, `got ${total}`);
+      assert.ok(Math.abs(total - savingsPoolFor(totalReach(market))) < CLOSE, `got ${total}`);
     });
   });
 
@@ -163,10 +163,24 @@ describe('other market rules', () => {
     assert.ok(Math.abs(r.banks.b.newLoanDemand - r.loanDemand) < CLOSE);
   });
 
-  test('loan demand is £25m at a 6% average rate and shrinks as rates rise', () => {
-    assert.ok(Math.abs(loanDemand(0.06) - 25) < CLOSE);
-    assert.ok(loanDemand(0.08) < loanDemand(0.06));
-    assert.ok(loanDemand(0.04) > loanDemand(0.06));
+  test('loan demand at a 6% average rate is £9m per unit of reach, and shrinks as rates rise', () => {
+    assert.ok(Math.abs(loanDemand(0.06, 1) - CONFIG.market.loanDemandPerReach) < CLOSE);
+    assert.ok(Math.abs(loanDemand(0.06, 2.5) - 2.5 * CONFIG.market.loanDemandPerReach) < CLOSE);
+    assert.ok(loanDemand(0.08, 1) < loanDemand(0.06, 1));
+    assert.ok(loanDemand(0.04, 1) > loanDemand(0.06, 1));
+  });
+
+  test('the market grows with the banks in it: traditional banks count 1, challengers 0.5', () => {
+    const market = [offer('a', 'traditional'), offer('b', 'challenger'), offer('c', 'challenger')];
+    assert.equal(totalReach(market), 2);
+    const r = resolveMarket(market);
+    assert.ok(Math.abs(r.savingsPool - 2 * CONFIG.market.newSavingsPerReach) < CLOSE);
+    assert.ok(Math.abs(r.loanDemand - loanDemand(0.065, 2)) < CLOSE);
+  });
+
+  test('at equal rates, a challenger wins about half the borrowers a traditional bank does (reach)', () => {
+    const r = resolveMarket([offer('t', 'traditional'), offer('c', 'challenger')]).banks;
+    assert.ok(Math.abs(r.c.newLoanDemand / r.t.newLoanDemand - 0.5) < CLOSE);
   });
 
   test('savers leave at the normal rate when a bank pays the average or more', () => {
@@ -185,6 +199,6 @@ describe('other market rules', () => {
 
   test('a single bank wins the whole savings pool', () => {
     const r = resolveMarket([offer('solo', 'challenger')]);
-    assert.ok(Math.abs(r.banks.solo.newSavings - CONFIG.market.newSavingsPool) < CLOSE);
+    assert.ok(Math.abs(r.banks.solo.newSavings - r.savingsPool) < CLOSE);
   });
 });
