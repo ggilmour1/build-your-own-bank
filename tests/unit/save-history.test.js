@@ -23,8 +23,8 @@ class BrokenStorage {
 
 const players = (...types) => types.map((bankType, i) => ({ name: `P${i + 1}`, bankType }));
 
-function playWholeGame(decide = () => ({})) {
-  let game = createGame({ players: players('traditional'), seed: 'history' });
+function playWholeGame(decide = () => ({}), bankType = 'traditional') {
+  let game = createGame({ players: players(bankType), seed: 'history' });
   while (game.phase !== 'finished') game = resolveQuarter(game, { p1: decide(game.quarter) }).game;
   return game;
 }
@@ -147,7 +147,7 @@ describe('end-of-game history', () => {
   });
 
   test('a bank that went red is told how to stay out of the red', () => {
-    const risky = playWholeGame(() => ({ loanRate: 0.02, savingsRate: 0 }));
+    const risky = playWholeGame(() => ({ loanRate: 0.02 }), 'challenger'); // lends every penny of cash
     const s = gameSummary(risky.banks[0]);
     assert.ok(s.red > 0 || s.failed);
     assert.ok(tipsFor(risky.banks[0]).some((t) => /red|failed/.test(t)));
